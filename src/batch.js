@@ -36,10 +36,7 @@ export function mountBatchTools(ctx, config = {}) {
           kind: ['read', 'inspect', 'list', 'status'].includes(args.action) ? 'read' : 'edit', rawInput: args }),
       })
     }
-    register('guard_file_batch', 'Process explicit regular files in the session directory: copy, move, rename or exact UTF-8 replacement. ' +
-      'For a shared replacement pass explicit files and edits once, without operations. ' +
-      'All items are checked before edits; new destinations never overwrite and replace_text updates the source only. Stop on failure. Check status, counts and exceptions; partial is not success. ' +
-      'After interruption use list/status then resume by id; never replay completed or uncertain operations. Uses DSH permissions and bundled runtime.', {
+    register('guard_file_batch', 'Batch copy, move, rename or exact UTF-8 replace in the session directory. Use files + edits for shared rules, otherwise operations. Precheck every item. Never overwrite destinations. Check status/counts/exceptions. After interruption list/status, then resume by ID. Never replay uncertain work.', {
       action: { type: 'string', enum: ['run', 'resume', 'list', 'status'] }, id: text,
       offset: { type: 'integer', minimum: 0, description: 'Batch list pagination offset.' },
       onError: { type: 'string', enum: ['stop', 'continue'], default: 'stop' },
@@ -50,12 +47,7 @@ export function mountBatchTools(ctx, config = {}) {
           edits,
         } } },
     }, 'files')
-    register('guard_office_batch', 'Read, inspect or batch edit xlsx/docx/pptx/pdf using DSH Office libraries. ' +
-      'edit supports xlsx cells/fields, docx fields/replacements/tables, pptx fields/replacements/pictures. ' +
-      'merge supports xlsx (sheet,key,duplicate) or PDF. split selects PDF pages into each explicit output. ' +
-      'export_pdf and recalculate use the installed Office engine. Outputs default to guard-output; overwrite requires explicit true and user intent. ' +
-      'Formula writing is not recalculation; successful saving is not visual inspection. Follow Office skills for appearance checks. ' +
-      'Share the same parameters across files at the top level. Check status, counts and exceptions; list/status/resume recover batches without replaying completed work.', {
+    register('guard_office_batch', 'Batch inspect/read/edit XLSX, DOCX, PPTX or PDF. Merge XLSX/PDF, split PDF, export PDF or recalculate XLSX. Share parameters or override per file. New outputs use guard-output. Overwrite originals only on explicit request. Saving does not verify layout. Check status/counts/exceptions. List/status then resume by ID without replaying uncertain work.', {
       action: { type: 'string', enum: ['inspect', 'read', 'edit', 'merge', 'split', 'export_pdf', 'recalculate', 'resume', 'list', 'status'] },
       id: text, output: text, overwrite: { type: 'boolean', default: false }, parameters,
       offset: { type: 'integer', minimum: 0, description: 'Batch list pagination offset.' },
