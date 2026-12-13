@@ -12,9 +12,21 @@ async function callTool(ctx, exec, name, args) {
   let result
   const input = { name, arguments: args, agent: exec.agent, signal: exec.signal,
     callId: exec.callId + ':' + name, parent: exec.token, rootCallId: exec.rootCallId, toolSet: exec.toolSet }
-  if (typeof ctx.tools.resolve === 'function') {
+  const registry = typeof ctx.tools.setRoot === 'function'
+  if (registry || typeof ctx.tools.resolve === 'function') {
     const { ToolExecutionPipeline } = await import('@deepseek-ai/dsh-tools/pipeline')
-    const pipeline = new ToolExecutionPipeline(ctx)
+    // 0.3 separates the current registry from the entries pinned for a model step.
+    // Resolve again at dispatch so a removed or replaced dependency cannot run.
+    if (registry) {
+      input.parent = { token: exec.token, host: exec.host }
+      input.toolStep = exec.toolStep
+    }
+    const pipeline = registry ? new ToolExecutionPipeline(ctx, {
+      get(key, scope, step) {
+        const entry = ctx.tools.get(key, scope)
+        return entry && (!step || step.declares(entry)) ? entry : undefined
+      },
+    }) : new ToolExecutionPipeline(ctx)
     const prepared = await pipeline.prepare(input)
     const outcome = prepared.kind === 'dispatch' ? await pipeline.dispatch(prepared.exec) : prepared
     result = await pipeline.complete(prepared.exec, outcome)
@@ -80,13 +92,19 @@ export function createWorkerRunner(ctx) {
     const job = { control, session: exec.agent.session }
     active.add(job)
     job.done = (async () => {
-      const signal = AbortSignal.any([exec.signal, control.signal, AbortSignal.timeout(120000)])
-      const scoped = { ...exec, signal }
+      const cancellation = AbortSignal.any([exec.signal, control.signal])
+      const timed = () => AbortSignal.any([cancellation, AbortSignal.timeout(120000)])
+      // Desktop 0.3 can install the bundled runtime on the first dependency call.
+      // The host owns that preparation. Cancellation and policy changes still apply.
+      const registry = typeof ctx.tools.setRoot === 'function'
+      const preparation = registry ? cancellation : timed()
       const readOnly = ['read', 'inspect', 'list', 'status'].includes(request.action)
       const resolver = service(exec, 'sandboxPolicy')
       let policy = resolver?.resolve({ session: exec.agent.session })
       if (!policy || (!readOnly && policy.mode === 'read-only')) throw Error('当前会话只读或缺少沙箱策略，不能修改文件。')
-      let runtime = await dependencies(ctx, scoped, family === 'office', request.action)
+      let runtime = await dependencies(ctx, { ...exec, signal: preparation }, family === 'office', request.action)
+      preparation.throwIfAborted()
+      const signal = registry ? timed() : preparation
       const working = service(exec, 'workingDirectory')
       const root = await working.ensure(exec.agent, signal)
       if (!path.isAbsolute(root ?? '')) throw Error('会话工作目录不可用。')
@@ -117,7 +135,7 @@ export function createWorkerRunner(ctx) {
       }
       let result = await execute()
       if (family === 'office' && result.status === 'needs-office-runtime') {
-        runtime = await dependencies(ctx, scoped, true, 'export_pdf')
+        runtime = await dependencies(ctx, { ...exec, signal }, true, 'export_pdf')
         result = await execute()
       }
       return result

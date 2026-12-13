@@ -4,3 +4,7 @@ node_modules/
 __pycache__/
 *.pyc
 .dsh-guard/
+rust/guard-text/target/
+src/native/*.dylib
+src/native/*.dll
+src/native/notices/

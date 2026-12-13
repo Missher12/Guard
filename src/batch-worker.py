@@ -13,6 +13,7 @@ import uuid
 from worker_common import MAX_BYTES, require, linked, safe_path, version
 
 MAX_BATCH_BYTES = 2 * 1024 * 1024
+NATIVE_TEXT_MIN_BYTES = 256 * 1024
 
 
 def path_key(path):
@@ -20,9 +21,25 @@ def path_key(path):
     return unicodedata.normalize("NFC", str(path)).casefold()
 
 
-def replace_text(path, edits):
+def replace_text(path, edits, *, destination=None):
     raw = path.read_bytes()
     require(b"\0" not in raw, "二进制文件不能作为文本替换")
+
+    def write_result(content):
+        if destination is None:
+            return False
+        require(destination.write_bytes(content) == len(content), "替换文件未写完整，未覆盖")
+        return True
+
+    if len(raw) >= NATIVE_TEXT_MIN_BYTES:
+        try:
+            from native_text import replace
+        except ImportError:
+            pass  # A Python runtime without ctypes can still use text replacement.
+        else:
+            with replace(raw, edits, validate=destination is None) as content:
+                if content is not None:
+                    return content is not raw and write_result(content)
     text = raw.decode("utf-8", errors="strict")
     require(isinstance(edits, list) and 1 <= len(edits) <= 100, "需要 1–100 项文本替换")
     for edit in edits:
@@ -33,7 +50,7 @@ def replace_text(path, edits):
         text = text.replace(old, new)
     result = text.encode("utf-8")
     require(len(result) <= MAX_BYTES, "输出超过 64 MiB 限制")
-    return result
+    return result != raw and write_result(result)
 
 
 def sources_of(op):
@@ -105,8 +122,11 @@ def preflight(root, operations, shared_edits=None):
     return items
 
 
-def atomic_json(path, value):
-    data = json.dumps(value, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode("utf-8")
+def encode_record(value):
+    return json.dumps(value, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode("utf-8")
+
+
+def write_record(path, data):
     require(len(data) <= MAX_BATCH_BYTES, "批次记录超过 2 MiB 限制，请分批处理")
     fd, temp = tempfile.mkstemp(prefix=".record-", dir=path.parent)
     try:
@@ -118,6 +138,23 @@ def atomic_json(path, value):
     finally:
         if os.path.exists(temp):
             os.unlink(temp)
+
+
+def atomic_json(path, value):
+    write_record(path, encode_record(value))
+
+
+def copy_record_writer(path, record):
+    # The header stays fixed and the locked worker changes only one row per save.
+    header = encode_record({key: value for key, value in record.items() if key != "items"})
+    entries = {id(row): encode_record(row) for row in record["items"]}
+
+    def save(row=None):
+        if row is not None:
+            entries[id(row)] = encode_record(row)
+        write_record(path, header[:-1] + b',"items":[' + b",".join(entries.values()) + b"]}")
+
+    return save
 
 
 @contextlib.contextmanager
@@ -177,7 +214,7 @@ def execute_item(root, row, save, runtime, shared_edits=None):
     safe_path(root, str(target))
     if op["kind"] in {"move", "rename"}:
         row.update(status="uncertain", published=version(source))
-        save()
+        save(row)
         os.link(source, target)
         require(version(source) == row["expected"][0], "移动中源文件改变；已停止，请核对两个路径")
         source.unlink()
@@ -186,19 +223,19 @@ def execute_item(root, row, save, runtime, shared_edits=None):
         os.close(fd)
         temp = Path(temporary)
         try:
+            unchanged = False
             if op["kind"] == "copy":
                 shutil.copyfile(source, temp)
                 require(temp.stat().st_size == source.stat().st_size, "复制输出大小不符")
             elif op["kind"] == "replace_text":
-                content = replace_text(source, op.get("edits", shared_edits))
-                if content == source.read_bytes():
-                    row.update(status="skipped", result={"reason": "内容没有变化"})
-                    return
-                temp.write_bytes(content)
+                unchanged = not replace_text(source, op.get("edits", shared_edits), destination=temp)
             else:
                 from office.operations import prepare_output
                 row["result"] = prepare_output(op, sources, temp, root, runtime)
             require([version(p) for p in inputs] == row["expected"], "源文件或替换图片在处理时发生变化，未覆盖")
+            if unchanged:
+                row.update(status="skipped", result={"reason": "内容没有变化"})
+                return
             require(temp.stat().st_size <= MAX_BYTES, "输出超过 64 MiB 限制")
             # Windows FlushFileBuffers requires a writable handle. Flush before
             # applying a read-only source's permissions to the prepared copy.
@@ -206,7 +243,7 @@ def execute_item(root, row, save, runtime, shared_edits=None):
                 os.fsync(stream.fileno())
             os.chmod(temp, stat.S_IMODE(source.stat().st_mode))
             row.update(status="uncertain", published=version(temp))
-            save()
+            save(row)
             safe_path(root, str(target))
             if row["overwrite"]:
                 require(version(target) == row["expected"][0], "原文件发生变化，未覆盖")
@@ -298,7 +335,10 @@ def run(payload):
             if shared_edits is not None:
                 record["sharedEdits"] = shared_edits
             record_path = store / (record["id"] + ".json")
-        save = lambda: atomic_json(record_path, record)
+        save = lambda _row=None: atomic_json(record_path, record)
+        if (family == "files" and len(record["items"]) > 1 and
+                all(row.get("operation", {}).get("kind") == "copy" for row in record["items"])):
+            save = copy_record_writer(record_path, record)
         if family == "office" and not payload.get("runtime", {}).get("officeCli") and any(
                 row["status"] not in {"completed", "skipped"} and row["operation"].get("action") in {"export_pdf", "recalculate"}
                 for row in record["items"]):
@@ -309,7 +349,7 @@ def run(payload):
                 continue
             if row["status"] == "uncertain":
                 recover(root, row)
-                save()
+                save(row)
                 if row["status"] == "uncertain":
                     break
                 continue
@@ -320,11 +360,11 @@ def run(payload):
                 row["error"] = str(error)
                 if row["status"] != "uncertain":
                     row["status"] = "failed"
-                save()
+                save(row)
                 if row["status"] == "failed" and record.get("onError") == "continue":
                     continue
                 break
-            save()
+            save(row)
         return summarize(record)
 
 

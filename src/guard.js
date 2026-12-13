@@ -345,7 +345,7 @@ class SessionGuard {
     // 0.2.1 generates the PTC SDK before the presentation waterfall. Reuse
     // its public renderer, and only replace its unmodified stock output.
     const { tools } = this.ctx
-    if (!text || typeof tools.resolve === 'function') return text
+    if (!text || typeof tools.schemas !== 'function' || typeof tools.resolve === 'function') return text
     const schemas = tools.schemas(this.agent).filter(tool => tool.name !== 'run_code')
     if (!schemas.some(tool => this.blocked(tool.name))) return text
     const runtime = this.agent.ctx.get('ptcRuntime')

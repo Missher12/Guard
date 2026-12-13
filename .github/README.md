@@ -7,7 +7,7 @@
 <p>减少 Token 与不可用工具调用，提高 Windows/macOS 工作效率，减少重复失败。</p>
 
 <p>
-  <a href="https://github.com/Missher12/Guard/releases/tag/v0.6.2"><img src="https://img.shields.io/badge/Release-0.6.2-4D6BFE?style=flat-square" alt="Release: 0.6.2"></a>
+  <a href="https://github.com/Missher12/Guard/releases/tag/v0.6.7"><img src="https://img.shields.io/badge/Release-0.6.7-4D6BFE?style=flat-square" alt="Release: 0.6.7"></a>
   <a href="https://github.com/Missher12/Guard"><img src="https://img.shields.io/badge/%E6%96%87%E6%A1%A3-%E4%B8%AD%E6%96%87-4D6BFE?style=flat-square" alt="文档: 中文"></a>
 </p>
 
@@ -18,7 +18,7 @@
 ---
 
 <!-- current-source -->
-当前源码与安装包：**0.6.2** · [分支 `main`](https://github.com/Missher12/Guard/tree/main) · [Release 与安装包](https://github.com/Missher12/Guard/releases/tag/v0.6.2)。
+当前源码与安装包：**0.6.7** · [分支 `main`](https://github.com/Missher12/Guard/tree/main) · [Release 与安装包](https://github.com/Missher12/Guard/releases/tag/v0.6.7)。
 <!-- /current-source -->
 
 ## 功能一览
@@ -36,7 +36,7 @@
 
 ## 快速开始
 
-1. 核对 DSH 0.2.1-rc.4 / 0.2.2-rc.1、Node.js 24.9+ 及批处理所需宿主能力。
+1. 核对 DSH 0.2.1-rc.4 / 0.2.2-rc.1 / 0.2.2-rc.3 / 0.2.2-rc.4 / 0.2.2-rc.5 / 0.3.0-rc.1、Node.js 24.9+ 及批处理所需宿主能力。
 2. 从 Release 下载 `.tgz`，按项目说明用 `dsh`（macOS）或 `dsh.cmd`（Windows）更新原插件实例。
 3. 新建会话，按当前系统核对执行器和工具状态。原配置与数据保留。
 
@@ -102,7 +102,7 @@ Guard 提供执行前检查、工具可用性处理和结果整理。它不自�
 <details>
 <summary>Guard 支持哪些系统？</summary>
 
-0.6.2 同时支持 Windows 与 macOS；安装标识仍为 `dsh-windows-guard`，已有配置继续使用。Linux 和 WSL 中单独运行的 Linux DSH 会跳过本插件。
+0.6.7 同时支持 Windows 与 macOS；安装标识仍为 `dsh-windows-guard`，已有配置继续使用。Linux 和 WSL 中单独运行的 Linux DSH 会跳过本插件。
 
 </details>
 

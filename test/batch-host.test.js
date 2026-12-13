@@ -98,3 +98,61 @@ test('successful batch receipts retain ordered targets and canonical items with 
   assert.deepEqual(JSON.parse(details.content[0].text).items, result.value.items)
   assert.equal(await readFile(path.join(root, 'out/item-19.txt'), 'utf8'), 'unchanged')
 })
+
+test('a model step cannot use a workspace dependency replaced after declaration', { skip: !supported }, async t => {
+  const root = await workspace(t)
+  const h = await host(t, root, 'workspace-write')
+  if (typeof h.ctx.tools.setRoot !== 'function') return t.skip('requires the DSH 0.3 registry')
+  const { ToolStep } = await import('@deepseek-ai/dsh-tools/pipeline')
+  const { ctx, agent } = h
+  const toolStep = ToolStep.capture(ctx.tools, agent)
+  assert(toolStep.declares(ctx.tools.get('guard_file_batch', agent)))
+  const original = ctx.tools.get('load_workspace_dependencies', agent)
+  let invoked = false
+  const release = agent.ctx.tools.register({ ...original, execute: async () => {
+    invoked = true
+    return { python }
+  } })
+  try {
+    const result = await ctx.tools.execute({ agent, toolStep, signal: AbortSignal.timeout(10000),
+      calls: [{ type: 'tool-call', name: 'guard_file_batch', id: 'stale', arguments: '{"action":"list"}' }] })
+    assert.equal(result.results[0].result.isError, true)
+    assert.equal(invoked, false)
+  } finally { release() }
+  assert.equal((await h.call('guard_file_batch', { action: 'list' })).isError, false)
+})
+
+test('runtime preparation remains cancellable before a batch writes anything', { skip: !supported }, async t => {
+  const root = await workspace(t)
+  const h = await host(t, root, 'workspace-write')
+  const { ctx, agent } = h
+  const controller = new AbortController()
+  const original = ctx.tools.get('load_workspace_dependencies', agent)
+  let aborted = false
+  const release = agent.ctx.tools.register({ ...original, execute: async (_, exec) => {
+    controller.abort()
+    aborted = exec.signal.aborted
+    return { python }
+  } })
+  try {
+    const args = { action: 'run', files: ['a.txt'], edits: [{ oldText: 'a', newText: 'b', count: 1 }] }
+    await writeFile(path.join(root, 'a.txt'), 'a')
+    const input = { agent, signal: controller.signal }
+    if (typeof ctx.tools.resolve === 'function')
+      input.toolSet = await ctx.tools.resolve({ ...input, modelSelection: {} })
+    try {
+      const name = 'guard_file_batch'
+      if (input.toolSet || typeof ctx.tools.setRoot === 'function') {
+        const batch = await ctx.tools.execute({ ...input, calls: [
+          { type: 'tool-call', id: 'cancel', name, arguments: JSON.stringify(args) },
+        ] })
+        assert.equal(batch.results[0].result.isError, true)
+      } else {
+        assert.equal((await ctx.tools.execute({ ...input, callId: 'cancel', name, arguments: args })).isError, true)
+      }
+    } finally { input.toolSet?.dispose() }
+    assert.equal(aborted, true)
+    assert.deepEqual(await readdir(root), ['a.txt'])
+    assert.equal(await readFile(path.join(root, 'a.txt'), 'utf8'), 'a')
+  } finally { release() }
+})

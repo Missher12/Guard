@@ -53,10 +53,16 @@ export async function createHost({ working = true, bash = false, guard = true, c
   else await ctx.plugin(ShellEnv)
   if (presetShell) ctx.provide('agentPresets', { serviceFor: (_agent, name) => name === 'shell' ? presetShell : undefined })
   ctx.provide('agents', { list: () => agents })
+  // These fixtures assemble prompts without a committed session event log.
+  if (SystemPrompt.inject?.includes('sessionProjections'))
+    ctx.provide('sessionProjections', { register: async () => ({ stateOf: () => undefined }) })
   await ctx.plugin(SystemPrompt)
   await ctx.plugin(Tools)
   const modern = typeof ctx.tools.resolve === 'function'
-  if (modern) await ctx.plugin(await import('@deepseek-ai/dsh-tool-executor-native'))
+  const registry = typeof ctx.tools.setRoot === 'function'
+  const Step = registry && (await import('@deepseek-ai/dsh-tools/pipeline')).ToolStep
+  if (registry) await ctx.plugin(await import('@deepseek-ai/dsh-tool-registry-native'))
+  else if (modern) await ctx.plugin(await import('@deepseek-ai/dsh-tool-executor-native'))
 
   let owner
   await ctx.plugin({ inject: ['tools', 'systemPrompt'], apply(inner) { owner = inner } })
@@ -94,6 +100,7 @@ export async function createHost({ working = true, bash = false, guard = true, c
   const agent = await addAgent('a')
   const signal = new AbortController().signal
   async function step(scope = agent) {
+    if (registry) return ctx.systemPrompt.assemble({ scope, signal, toolStep: Step.capture(ctx.tools, scope) })
     const toolSet = modern ? await ctx.tools.resolve({ agent: scope, modelSelection: {}, signal }) : undefined
     try { return await ctx.systemPrompt.assemble({ scope, signal, toolSet }) }
     finally { toolSet?.dispose() }
@@ -101,18 +108,20 @@ export async function createHost({ working = true, bash = false, guard = true, c
   async function usePtc(scope = agent) {
     ctx.provide('ptcRuntime', { language: 'typescript', programFormat: 'function-body',
       description: 'Run a short program', run: async () => { throw Error('test only renders the SDK') } })
-    if (modern) await scope.ctx.plugin(await import('@deepseek-ai/dsh-tool-executor-ptc'))
+    if (registry) await scope.ctx.plugin(await import('@deepseek-ai/dsh-tool-registry-ptc'))
+    else if (modern) await scope.ctx.plugin(await import('@deepseek-ai/dsh-tool-executor-ptc'))
     else scope.ctx.tools.presentAs('ptc')
   }
   async function call(name, args = {}, scope = agent) {
     const id = 'c' + sequence++
-    if (!modern) return ctx.tools.execute({ name, arguments: args, agent: scope, callId: id, signal })
-    const toolSet = await ctx.tools.resolve({ agent: scope, modelSelection: {}, signal })
+    if (!modern && !registry) return ctx.tools.execute({ name, arguments: args, agent: scope, callId: id, signal })
+    const toolSet = modern ? await ctx.tools.resolve({ agent: scope, modelSelection: {}, signal }) : undefined
     try {
       const batch = await ctx.tools.execute({ agent: scope, signal, toolSet,
+        ...(registry ? { toolStep: Step.capture(ctx.tools, scope) } : {}),
         calls: [{ type: 'tool-call', name, id, arguments: JSON.stringify(args) }] })
       return batch.results[0].result
-    } finally { toolSet.dispose() }
+    } finally { toolSet?.dispose() }
   }
   return { ctx, agent, backend, counts, policy, register, enable, addAgent, step, call, usePtc,
     disable: () => plugin.dispose(), close: () => ctx.fiber.dispose() }

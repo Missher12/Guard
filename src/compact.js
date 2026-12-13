@@ -82,11 +82,18 @@ export function renderBatchResult(args, value, enabled = true) {
   if (value.status !== 'completed' ||
       value.counts?.completed !== value.items.length ||
       ['failed', 'pending', 'uncertain', 'skipped'].some(key => value.counts[key] !== 0)) return full()
-  const common = JSON.stringify(value.items[0].result)
-  if (!value.items.every((item, index) => item.index === index && item.status === 'completed' &&
-      typeof item.target === 'string' && JSON.stringify(item.result) === common &&
+  if (!items.every((item, index) => item?.index === index && item.status === 'completed' &&
+      typeof item.target === 'string' &&
       Object.keys(item).every(key => ['index', 'status', 'target', 'result'].includes(key)))) return full()
-  const text = JSON.stringify({ ...summary, targets: items.map(item => item.target),
-    ...(common === undefined ? {} : { result: items[0].result }), details })
+  const common = JSON.stringify(items[0].result)
+  let receipt
+  if (items.every(item => JSON.stringify(item.result) === common)) {
+    receipt = { targets: items.map(item => item.target), result: items[0].result }
+  } else {
+    if (items.some(item => item.result === undefined) ||
+        ['columns', 'rows', 'details'].some(key => Object.hasOwn(summary, key))) return full()
+    receipt = { columns: ['target', 'result'], rows: items.map(item => [item.target, item.result]) }
+  }
+  const text = JSON.stringify({ ...summary, ...receipt, details })
   return text.length < original.length * 0.75 ? [{ type: 'text', text }] : full()
 }

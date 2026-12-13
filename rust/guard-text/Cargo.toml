@@ -1,0 +1,18 @@
+[package]
+name = "guard-text"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+memchr = "2.8.3"
+simdutf8 = "0.1.5"
+
+[profile.release]
+codegen-units = 1
+lto = "thin"
+panic = "abort"
+strip = "symbols"

@@ -1,4 +1,4 @@
-# Guard 0.6.2
+# Guard 0.6.7
 
 ![Guard · 执行守卫（品牌插画）](docs/images/cover-v2.png)
 
@@ -9,27 +9,27 @@
 - **调用前过滤**：缺少或禁用 `load_workspace_dependencies` 时，两个批处理工具从模型清单隐藏，依赖恢复后重新提供。新版宿主的 `when` 可用性条件继续生效；Native 与 PTC 使用相同过滤结果。
 - **已知 MCP 断连**：宿主发布连接状态时，Guard 记录已确认的工具实例。断连后在下一轮调用前隐藏该实例的工具，连接恢复并注册新工具后立即重新提供。
 - **断连避让**：MCP 工具返回明确的 `Not connected` / `MCP error -32000: Connection closed` / `MCP error -32000: Not connected`，或 rc.3 的 `Error: MCP connection closed`、`SdkError: Error: MCP connection closed`、`Error: Not connected` 时，当前 Agent 暂时隐藏该工具 30 秒；再次断连逐次加倍，最多 5 分钟。冷却结束只恢复候选，不发起请求。连接重新注册、工作目录或沙箱环境变化会清除旧判断；卸载守卫立即恢复。
-- **成功输出精简**：重复日志支持 1–8 行的连续重复块，保留所有不同内容与重复次数。完全成功且校验结果一致的批次，回执保留总数、按原顺序排列的全部目标路径、共同校验结果，以及完整状态查询参数；原始结构化结果继续完整保留。
+- **成功输出精简**：重复日志支持 1–8 行的连续重复块，保留所有不同内容与重复次数。整批成功时，相同校验结果只显示一次。各项结果不同时，足够精简的回执用两列按原顺序列出每个目标及其结果。通过回执中的 `details` 可查询完整状态，PTC 也可直接读取完整的 `items`。
 - **失败如实呈现**：普通参数错误、业务错误、超时、权限拒绝不触发 MCP 冷却。符合条件的部分完成回执集中呈现失败和未完成项，完整明细可按 ID 查阅。不会自动重放调用、安装依赖、卸载插件或扩大权限。
 
 宿主未提供状态、Guard 尚未确认连接或工具归属不明确时，仍按首次明确的断连诊断进入冷却。第三方插件的其他健康状态由宿主管理。
 
 ## 安装
 
-支持 DSH **0.2.1-rc.4 / 0.2.2-rc.1 / 0.2.2-rc.3 / 0.2.2-rc.4 / 0.2.2-rc.5**，Node **24.9+**。批处理需要当前会话提供 `subprocess`、沙箱策略及 `load_workspace_dependencies`；桌面版自带的 Python/Office 运行时可直接使用。PDF 读写库随插件附带，不修改全局 Python。转换和公式重算使用宿主启用的 LibreOffice Kit；旧版宿主可通过 Office 技能提供引擎路径。
+支持 DSH **0.2.1-rc.4 / 0.2.2-rc.1 / 0.2.2-rc.3 / 0.2.2-rc.4 / 0.2.2-rc.5 / 0.3.0-rc.1**，Node **24.9+**。批处理需要当前会话提供 `subprocess`、沙箱策略及 `load_workspace_dependencies`；桌面版自带的 Python/Office 运行时可直接使用。PDF 读写库随插件附带，不修改全局 Python。转换和公式重算使用宿主启用的 LibreOffice Kit；旧版宿主可通过 Office 技能提供引擎路径。
 
-优先使用 DSH 插件管理器原位安装 `dsh-windows-guard-0.6.2.tgz`，按宿主提示加载更新。需要使用命令行安装时，在宿主空闲并正常退出后执行：
+优先使用 DSH 插件管理器原位安装 `dsh-windows-guard-0.6.7.tgz`，按宿主提示加载更新。需要使用命令行安装时，在宿主空闲并正常退出后执行：
 
 macOS：
 
 ```sh
-dsh plugin --profile desktop add ./dsh-windows-guard-0.6.2.tgz
+dsh plugin --profile desktop add ./dsh-windows-guard-0.6.7.tgz
 ```
 
 Windows PowerShell：
 
 ```powershell
-$bundlePath = (Resolve-Path -LiteralPath '.\dsh-windows-guard-0.6.2.tgz').Path
+$bundlePath = (Resolve-Path -LiteralPath '.\dsh-windows-guard-0.6.7.tgz').Path
 dsh.cmd plugin --profile desktop add "$bundlePath"
 ```
 
@@ -72,7 +72,11 @@ dsh.cmd plugin --profile desktop add "$bundlePath"
 
 整批先检查路径、目标冲突与文本匹配数量，再串行修改。已存在的目标不覆盖。重叠、相互依赖、仅大小写/Unicode 拼写不同的目标应拆成明确的顺序批次。同一文件的多处文本修改放在一项 `edits` 中，按数组顺序匹配。二进制文件不能作为文本替换，UTF-8 BOM 和换行保持原样。
 
-默认 `onError: "stop"`，失败后停止后续写入。独立项目可显式使用 `onError: "continue"`；效果不确定仍会停止。每批最多 100 项，单文件/输出最多 64 MiB，请求最多 2 MiB，宿主调用最长 120 秒。跨磁盘移动会在执行前拒绝；可先复制并核对，再单独处理源文件。
+带有对应平台 Rust 库的安装包，会在原有沙箱进程里加速 256 KiB 及以上文件的精确文本替换。小文件、库不可用及部分编码边界走原有 Python 实现。
+
+纯复制批次只重新编码发生变化的文件记录。每项复制前后仍各自写入完整的恢复记录。
+
+默认 `onError: "stop"`，失败后停止后续写入。独立项目可显式使用 `onError: "continue"`；效果不确定仍会停止。每批最多 100 项，单文件/输出最多 64 MiB，请求最多 2 MiB，批处理限时 120 秒。DSH 0.3.0-rc.1 首次准备内置运行环境的时间单独计算，准备期间仍可取消。跨磁盘移动会在执行前拒绝；可先复制并核对，再单独处理源文件。
 
 ## 办公文档：`guard_office_batch`
 
@@ -190,6 +194,8 @@ PDF 拆分允许同一原件产生多个明确输出：
 ```
 
 ## 开发验证
+
+用稳定版 Rust 执行 `npm run build:native`，为当前平台生成文本替换库。可在命令末尾传一个或多个 Rust 目标，例如 `npm run build:native -- x86_64-apple-darwin aarch64-apple-darwin`。跨编译需要目标标准库及相应的 SDK 或链接器。打包前可用 `DSH_GUARD_TEST_RUST=1 npm test` 要求当前平台加载并验证原生库。
 
 ```sh
 npm ci

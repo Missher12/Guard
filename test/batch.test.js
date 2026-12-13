@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { watch, readFileSync } from 'node:fs'
 import { readFile, writeFile, readdir, rm, symlink, mkdir, chmod, stat } from 'node:fs/promises'
 import os from 'node:os'
@@ -237,4 +237,52 @@ test('a terminated real worker leaves whole files and resume never replays compl
     if (/^\d+$/.test(name)) assert.deepEqual(await readFile(path.join(root, 'out', name)), content)
   }
   assert.deepEqual(await readFile(path.join(root, 'a')), content)
+})
+
+test('copy checkpoints serialize only their changed row and preserve both durable boundaries', async t => {
+  const root = await workspace(t)
+  const script = String.raw`
+import json
+import os
+from pathlib import Path
+import runpy
+import sys
+
+worker, root = map(Path, sys.argv[1:])
+sys.path.insert(0, str(worker.parent))
+run = runpy.run_path(str(worker))["run"]
+root = root.resolve()
+(root / "原件").write_bytes(b"guard-copy")
+count = 8
+encoded_rows, checkpoints = [], []
+dumps = json.dumps
+def watch_encoding(value, *args, **kwargs):
+    if isinstance(value, dict):
+        encoded_rows.append(len(value["items"]) if "items" in value else int("operation" in value))
+    return dumps(value, *args, **kwargs)
+json.dumps = watch_encoding
+replace = os.replace
+def watch_checkpoint(source, target):
+    replace(source, target)
+    target = Path(target)
+    if target.parent.name == ".dsh-guard" and target.suffix == ".json":
+        snapshot = json.loads(target.read_bytes())
+        checkpoints.append(snapshot["items"])
+os.replace = watch_checkpoint
+request = {"action": "run", "operations": [
+    {"kind": "copy", "source": "原件", "destination": f"copies/{i}"} for i in range(count)
+]}
+result = run({"root": str(root), "session": "copy-checkpoints", "family": "files", "request": request})
+assert result["counts"]["completed"] == count, result
+assert len(checkpoints) == 2 * count + 1
+assert all(row["status"] == "pending" for row in checkpoints[0])
+for i in range(count):
+    preparing, completed = checkpoints[2 * i + 1:2 * i + 3]
+    assert [row["status"] for row in preparing] == ["completed"] * i + ["uncertain"] + ["pending"] * (count - i - 1)
+    assert [row["status"] for row in completed] == ["completed"] * (i + 1) + ["pending"] * (count - i - 1)
+    assert preparing[i]["published"] == completed[i]["published"]
+    assert preparing[i]["expected"] == completed[i]["expected"]
+assert sum(encoded_rows) <= 3 * count, f"encoded {sum(encoded_rows)} rows for {count} copies"
+`
+  execFileSync(python, ['-B', '-c', script, worker, root], { timeout: 30000 })
 })

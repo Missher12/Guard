@@ -40,9 +40,9 @@ test('partial receipts surface every failed, uncertain and pending path; canonic
   assert.deepEqual(JSON.parse(renderBatchResult({ action: 'resume' }, value)[0].text).resumeAfterFix, { action: 'resume', id: value.id })
 })
 
-test('inconsistent, failed, varied, short and explicitly requested receipts remain complete', () => {
+test('inconsistent, failed, short and explicitly requested receipts remain complete', () => {
   for (const change of [value => { value.status = 'partial'; value.items[0].status = 'uncertain'; value.items[0].error = 'check target' },
-    value => { value.status = 'failed' }, value => { value.items[1].result.formulaRecalculated = true },
+    value => { value.status = 'failed' },
     value => { value.items.length = 2 }, value => { value.items[1].newDiagnostic = 'preserve me' }]) {
     const value = receipt(); change(value)
     assert.equal(renderBatchResult({ action: 'edit' }, value)[0].text, JSON.stringify(value))
@@ -53,4 +53,31 @@ test('inconsistent, failed, varied, short and explicitly requested receipts rema
   }
   const value = receipt()
   assert.equal(renderBatchResult({ action: 'edit' }, value, false)[0].text, JSON.stringify(value))
+})
+
+test('varied successful receipts keep each target paired with its own result in order', () => {
+  const value = receipt()
+  for (const item of value.items) {
+    item.result = item.index % 2 ? { format: 'xlsx', sheets: ['数据', '地区' + item.index], visualChecked: false }
+      : { format: 'docx', paragraphs: item.index + 1, visualChecked: false }
+  }
+  const expected = structuredClone(value)
+  for (const action of ['edit', 'resume']) {
+    const output = JSON.parse(renderBatchResult({ action }, value)[0].text)
+    assert.deepEqual(output.columns, ['target', 'result'])
+    assert.deepEqual(output.rows.map(([target, result], index) => ({ index, status: 'completed', target, result })), expected.items)
+    assert.deepEqual(output.details, { action: 'status', id: value.id })
+    assert.deepEqual(JSON.parse(renderBatchResult(output.details, value)[0].text), expected)
+    assert.deepEqual(JSON.parse(renderBatchResult({ action }, value, false)[0].text), expected)
+  }
+  assert.deepEqual(value, expected)
+  for (const change of [
+    v => { v.items[0].error = 'retain diagnostic' }, v => { delete v.items[0].result }, v => { v.items[0] = null },
+    v => { v.items[0].index = 1 }, v => { v.counts.uncertain = 1 }, v => { v.rows = ['extra detail'] },
+    v => { v.items[0].result = { note: '数据'.repeat(2000) } },
+  ]) {
+    const modified = structuredClone(value)
+    change(modified)
+    assert.equal(renderBatchResult({ action: 'edit' }, modified)[0].text, JSON.stringify(modified))
+  }
 })
