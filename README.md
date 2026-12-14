@@ -1,4 +1,4 @@
-# Guard 0.6.7
+# Guard 0.6.8
 
 ![Guard · 执行守卫（品牌插画）](docs/images/cover-v2.png)
 
@@ -16,20 +16,20 @@
 
 ## 安装
 
-支持 DSH **0.2.1-rc.4 / 0.2.2-rc.1 / 0.2.2-rc.3 / 0.2.2-rc.4 / 0.2.2-rc.5 / 0.3.0-rc.1**，Node **24.9+**。批处理需要当前会话提供 `subprocess`、沙箱策略及 `load_workspace_dependencies`；桌面版自带的 Python/Office 运行时可直接使用。PDF 读写库随插件附带，不修改全局 Python。转换和公式重算使用宿主启用的 LibreOffice Kit；旧版宿主可通过 Office 技能提供引擎路径。
+支持 DSH **0.2.1-rc.4 / 0.2.2-rc.1 / 0.2.2-rc.3 / 0.2.2-rc.4 / 0.2.2-rc.5 / 0.3.0-rc.1 / 0.3.0-rc.2**，Node **24.9+**。批处理需要当前会话提供 `subprocess`、沙箱策略及 `load_workspace_dependencies`；桌面版自带的 Python/Office 运行时可直接使用。PDF 读写库随插件附带，不修改全局 Python。转换和公式重算使用宿主启用的 LibreOffice Kit；旧版宿主可通过 Office 技能提供引擎路径。
 
-优先使用 DSH 插件管理器原位安装 `dsh-windows-guard-0.6.7.tgz`，按宿主提示加载更新。需要使用命令行安装时，在宿主空闲并正常退出后执行：
+优先使用 DSH 插件管理器原位安装 `dsh-windows-guard-0.6.8.tgz`，按宿主提示加载更新。需要使用命令行安装时，在宿主空闲并正常退出后执行：
 
 macOS：
 
 ```sh
-dsh plugin --profile desktop add ./dsh-windows-guard-0.6.7.tgz
+dsh plugin --profile desktop add ./dsh-windows-guard-0.6.8.tgz
 ```
 
 Windows PowerShell：
 
 ```powershell
-$bundlePath = (Resolve-Path -LiteralPath '.\dsh-windows-guard-0.6.7.tgz').Path
+$bundlePath = (Resolve-Path -LiteralPath '.\dsh-windows-guard-0.6.8.tgz').Path
 dsh.cmd plugin --profile desktop add "$bundlePath"
 ```
 
@@ -76,7 +76,7 @@ dsh.cmd plugin --profile desktop add "$bundlePath"
 
 纯复制批次只重新编码发生变化的文件记录。每项复制前后仍各自写入完整的恢复记录。
 
-默认 `onError: "stop"`，失败后停止后续写入。独立项目可显式使用 `onError: "continue"`；效果不确定仍会停止。每批最多 100 项，单文件/输出最多 64 MiB，请求最多 2 MiB，批处理限时 120 秒。DSH 0.3.0-rc.1 首次准备内置运行环境的时间单独计算，准备期间仍可取消。跨磁盘移动会在执行前拒绝；可先复制并核对，再单独处理源文件。
+默认 `onError: "stop"`，失败后停止后续写入。独立项目可显式使用 `onError: "continue"`；效果不确定仍会停止。每批最多 100 项，单文件/输出最多 64 MiB，请求最多 2 MiB，批处理限时 120 秒。DSH 0.3.0-rc.1 和 0.3.0-rc.2 首次准备内置运行环境的时间单独计算，准备期间仍可取消。跨磁盘移动会在执行前拒绝；可先复制并核对，再单独处理源文件。
 
 ## 办公文档：`guard_office_batch`
 
