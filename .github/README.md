@@ -2,6 +2,10 @@
 
 <h1>Guard · Windows/macOS 执行守卫</h1>
 
+<p><strong>已支持最新版 DSH（0.3.0-rc.2）</strong>。这是 DSH 的<a href="https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.2">预发布版</a>。</p>
+
+<p>已在 Intel Mac 的隔离宿主中验证批处理工具注册、文件批量替换、回执查询和续做。Windows 自动化测试覆盖 DSH 0.2 系列，尚未实测 Windows 上的 0.3.0-rc.2。</p>
+
 <p><img src="../docs/images/cover-v2.png" alt="Guard · 执行守卫（品牌插画）" width="100%"></p>
 
 <p>减少 Token 与不可用工具调用，提高 Windows/macOS 工作效率，减少重复失败。</p>

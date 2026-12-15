@@ -1,5 +1,9 @@
 # Guard 0.6.8
 
+**已支持最新版 DSH（0.3.0-rc.2）**。这是 DSH 的[预发布版](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.2)。
+
+已在 Intel Mac 的隔离宿主中验证批处理工具注册、文件批量替换、回执查询和续做。Windows 自动化测试覆盖 DSH 0.2 系列，尚未实测 Windows 上的 0.3.0-rc.2。
+
 ![Guard · 执行守卫（品牌插画）](docs/images/cover-v2.png)
 
 同一个 Cordis 插件支持 **Windows 和 macOS**，目标是减少 Token、减少不可用工具调用、提高效率、减少执行轨迹中的实际失败。通过当前会话的 Shell 验证、工具可用性过滤和成功输出精简实现；批量文件与办公工具用于合并零碎调用。安装标识仍为 `dsh-windows-guard`，原 ID 和配置继续使用。
