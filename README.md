@@ -1,8 +1,8 @@
-# Guard 0.6.9
+# Guard 0.6.10
 
-**已支持最新版 DSH（0.3.0-rc.3）**。保留 rc.2 和旧版兼容性。rc.3 是 DSH 的[预发布版](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.3)。
+**已支持 DSH（0.3.0-rc.4）**。保留 rc.3、rc.2 和旧版兼容性。rc.4 是 DSH 的[预发布版](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.4)。
 
-已在 Intel Mac 的 rc.3 和 rc.2 隔离宿主中验证工具注册、文件批量替换、回执查询、续做和 Rust 路径。模拟原生库不可用时，Python 回退输出与 Rust 一致。Windows 自动化测试覆盖 DSH 0.2 系列，尚未在 Windows 或 Apple Silicon 上实测 rc.3。
+此前在 Intel Mac 的 rc.3 和 rc.2 隔离宿主中验证工具注册、文件批量替换、回执查询、续做和 Rust 路径。模拟原生库不可用时，Python 回退输出与 Rust 一致。Windows 自动化测试覆盖 DSH 0.2 系列，尚未在 Windows 或 Apple Silicon 上实测 rc.3。
 
 ![Guard · 执行守卫（品牌插画）](docs/images/cover-v2.png)
 
@@ -20,20 +20,20 @@
 
 ## 安装
 
-支持 DSH **0.2.1-rc.4 / 0.2.2-rc.1 / 0.2.2-rc.3 / 0.2.2-rc.4 / 0.2.2-rc.5 / 0.3.0-rc.1 / 0.3.0-rc.2 / 0.3.0-rc.3**，Node **24.9+**。批处理需要当前会话提供 `subprocess`、沙箱策略及 `load_workspace_dependencies`；桌面版自带的 Python/Office 运行时可直接使用。PDF 读写库随插件附带，不修改全局 Python。转换和公式重算使用宿主启用的 LibreOffice Kit；旧版宿主可通过 Office 技能提供引擎路径。
+支持 DSH **0.2.1-rc.4 / 0.2.2-rc.1 / 0.2.2-rc.3 / 0.2.2-rc.4 / 0.2.2-rc.5 / 0.3.0-rc.1 / 0.3.0-rc.2 / 0.3.0-rc.3 / 0.3.0-rc.4**，Node **24.9+**。批处理需要当前会话提供 `subprocess`、沙箱策略及 `load_workspace_dependencies`；桌面版自带的 Python/Office 运行时可直接使用。PDF 读写库随插件附带，不修改全局 Python。转换和公式重算使用宿主启用的 LibreOffice Kit；旧版宿主可通过 Office 技能提供引擎路径。
 
-优先使用 DSH 插件管理器原位安装 `dsh-windows-guard-0.6.9.tgz`，按宿主提示加载更新。需要使用命令行安装时，在宿主空闲并正常退出后执行：
+优先使用 DSH 插件管理器原位安装 `dsh-windows-guard-0.6.10.tgz`，按宿主提示加载更新。需要使用命令行安装时，在宿主空闲并正常退出后执行：
 
 macOS：
 
 ```sh
-dsh plugin --profile desktop add ./dsh-windows-guard-0.6.9.tgz
+dsh plugin --profile desktop add ./dsh-windows-guard-0.6.10.tgz
 ```
 
 Windows PowerShell：
 
 ```powershell
-$bundlePath = (Resolve-Path -LiteralPath '.\dsh-windows-guard-0.6.9.tgz').Path
+$bundlePath = (Resolve-Path -LiteralPath '.\dsh-windows-guard-0.6.10.tgz').Path
 dsh.cmd plugin --profile desktop add "$bundlePath"
 ```
 

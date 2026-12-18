@@ -2,16 +2,16 @@
 
 <h1>Guard · Windows/macOS 执行守卫</h1>
 
-<p><strong>已支持最新版 DSH（0.3.0-rc.3）</strong>。保留 rc.2 和旧版兼容性。rc.3 是 DSH 的<a href="https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.3">预发布版</a>。</p>
+<p><strong>已支持 DSH（0.3.0-rc.4）</strong>。保留 rc.3、rc.2 和旧版兼容性。rc.4 是 DSH 的<a href="https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.4">预发布版</a>。</p>
 
-<p>已在 Intel Mac 的 rc.3 和 rc.2 隔离宿主中验证工具注册、文件批量替换、回执查询、续做和 Rust 路径。模拟原生库不可用时，Python 回退输出与 Rust 一致。Windows 自动化测试覆盖 DSH 0.2 系列，尚未在 Windows 或 Apple Silicon 上实测 rc.3。</p>
+<p>此前在 Intel Mac 的 rc.3 和 rc.2 隔离宿主中验证工具注册、文件批量替换、回执查询、续做和 Rust 路径。模拟原生库不可用时，Python 回退输出与 Rust 一致。Windows 自动化测试覆盖 DSH 0.2 系列，尚未在 Windows 或 Apple Silicon 上实测 rc.3。</p>
 
 <p><img src="../docs/images/cover-v2.png" alt="Guard · 执行守卫（品牌插画）" width="100%"></p>
 
 <p>减少 Token 与不可用工具调用，提高 Windows/macOS 工作效率，减少重复失败。</p>
 
 <p>
-  <a href="https://github.com/Missher12/Guard/releases/tag/v0.6.9"><img src="https://img.shields.io/badge/Release-0.6.9-4D6BFE?style=flat-square" alt="Release: 0.6.9"></a>
+  <a href="https://github.com/Missher12/Guard/releases/tag/v0.6.10"><img src="https://img.shields.io/badge/Release-0.6.10-4D6BFE?style=flat-square" alt="Release: 0.6.10"></a>
   <a href="https://github.com/Missher12/Guard"><img src="https://img.shields.io/badge/%E6%96%87%E6%A1%A3-%E4%B8%AD%E6%96%87-4D6BFE?style=flat-square" alt="文档: 中文"></a>
 </p>
 
@@ -22,7 +22,7 @@
 ---
 
 <!-- current-source -->
-当前源码与安装包 **0.6.9** · [分支 `main`](https://github.com/Missher12/Guard/tree/main) · [Release 与安装包](https://github.com/Missher12/Guard/releases/tag/v0.6.9)。
+当前源码与安装包 **0.6.10** · [分支 `main`](https://github.com/Missher12/Guard/tree/main) · [Release 与安装包](https://github.com/Missher12/Guard/releases/tag/v0.6.10)。
 <!-- /current-source -->
 
 ## 功能一览
@@ -40,7 +40,7 @@
 
 ## 快速开始
 
-1. 核对 DSH 0.2.1-rc.4 / 0.2.2-rc.1 / 0.2.2-rc.3 / 0.2.2-rc.4 / 0.2.2-rc.5 / 0.3.0-rc.1 / 0.3.0-rc.2 / 0.3.0-rc.3、Node.js 24.9+ 及批处理所需宿主能力。
+1. 核对 DSH 0.2.1-rc.4 / 0.2.2-rc.1 / 0.2.2-rc.3 / 0.2.2-rc.4 / 0.2.2-rc.5 / 0.3.0-rc.1 / 0.3.0-rc.2 / 0.3.0-rc.3 / 0.3.0-rc.4、Node.js 24.9+ 及批处理所需宿主能力。
 2. 从 Release 下载 `.tgz`，按项目说明用 `dsh`（macOS）或 `dsh.cmd`（Windows）更新原插件实例。
 3. 新建会话，按当前系统核对执行器和工具状态。原配置与数据保留。
 
