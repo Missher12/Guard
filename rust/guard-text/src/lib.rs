@@ -107,6 +107,24 @@ pub unsafe extern "C" fn guard_text_replace_v1(
     for (index, edit) in edits.iter().enumerate() {
         let old = unsafe { slice::from_raw_parts(edit.old, edit.old_len) };
         let new = unsafe { slice::from_raw_parts(edit.new, edit.new_len) };
+        // For a single dense ASCII substitution, count in bulk and map bytes.
+        // Sparse matches and rule chains keep the original span-copy algorithm.
+        if let (1, [from], [to]) = (edits.len(), old, new)
+            && edit.count >= input.len().div_ceil(16)
+        {
+            if memchr::memchr_iter(*from, input).count() != edit.count {
+                return Failure::CountMismatch as i32;
+            }
+            if validate == 0 && from != to {
+                text = Cow::Owned(
+                    input
+                        .iter()
+                        .map(|&b| if b == *from { *to } else { b })
+                        .collect(),
+                );
+            }
+            break;
+        }
         match apply_rule(
             &text,
             old,

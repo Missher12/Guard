@@ -44,6 +44,31 @@ with borrow_replacement(same, [
 ]) as result:
     assert result is same, "byte-identical replacement should reuse the original buffer"
 
+# Dense single-byte rules, the stride boundary and sparse matches must agree.
+for stride in (1, 4, 15, 16, 17, 256):
+    block = b"," + b"x" * (stride - 1)
+    data = block * 2048
+    rule = {"oldText": ",", "newText": ";", "count": 2048}
+    assert replace(data, [rule]) == data.replace(b",", b";")
+    assert replace(data, [rule], validate=True) == data
+    for validate in (False, True):
+        for wrong in (2047, 2049):
+            try:
+                replace(data, [dict(rule, count=wrong)], validate=validate)
+            except ValueError as error:
+                assert str(error) == "匹配数量不符，未修改文件"
+            else:
+                raise AssertionError("single-byte mismatch accepted")
+mixed = header + b",,1,2,3,4,5,6,7,8,9,0,\r\n" * 1024
+n = mixed.count(b",")
+forward = {"oldText": ",", "newText": ";", "count": n}
+backward = {"oldText": ";", "newText": ",", "count": n}
+assert replace(mixed, [forward]) == mixed.replace(b",", b";")
+assert replace(mixed, [forward, {"oldText": ";", "newText": "，", "count": n}]) == mixed.replace(b",", "，".encode())
+assert replace(mixed, [dict(forward, newText=",")]) == mixed
+assert replace(b"\xff,,", [dict(forward, count=2)]) is None
+with borrow_replacement(mixed, [forward, backward]) as output:
+    assert output is mixed
 assert replace(b"\xffa", edits) is None
 assert replace(b"a", [{"oldText": "a", "newText": "\ud800", "count": 1}]) is None
 expand = {"oldText": "a", "newText": "x" * 1025, "count": 65536}
