@@ -11,7 +11,7 @@
 <p>减少 Token 与不可用工具调用，提高 Windows/macOS 工作效率，减少重复失败。</p>
 
 <p>
-  <a href="https://github.com/Missher12/Guard/releases/tag/v0.6.11"><img src="https://img.shields.io/badge/Release-0.6.11-4D6BFE?style=flat-square" alt="Release: 0.6.11"></a>
+  <a href="https://github.com/Missher12/Guard/releases/tag/v0.7.0"><img src="https://img.shields.io/badge/Release-0.7.0-4D6BFE?style=flat-square" alt="Release: 0.7.0"></a>
   <a href="https://github.com/Missher12/Guard"><img src="https://img.shields.io/badge/%E6%96%87%E6%A1%A3-%E4%B8%AD%E6%96%87-4D6BFE?style=flat-square" alt="文档: 中文"></a>
 </p>
 
@@ -22,7 +22,7 @@
 ---
 
 <!-- current-source -->
-当前源码与安装包 **0.6.11** · [分支 `main`](https://github.com/Missher12/Guard/tree/main) · [Release 与安装包](https://github.com/Missher12/Guard/releases/tag/v0.6.11)。
+当前源码与安装包 **0.7.0** · [分支 `main`](https://github.com/Missher12/Guard/tree/main) · [Release 与安装包](https://github.com/Missher12/Guard/releases/tag/v0.7.0)。
 <!-- /current-source -->
 
 ## 功能一览
