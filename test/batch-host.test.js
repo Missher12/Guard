@@ -48,7 +48,7 @@ test('Office tool resolves the host skill runtime and resumes conversion through
   const root = await workspace(t)
   await execute(python, ['-B', fileURLToPath(new URL('./office-fixtures.py', import.meta.url)), root])
   const h = await host(t, root, 'workspace-write')
-  const kit = { node: process.execPath, cli: '/Applications/DeepSeek Harness.app/Contents/Resources/app.asar.unpacked/dsh/node_modules/@deepseek-ai/libreoffice-kit/lib/cli.js' }
+  const kit = { node: process.execPath, cli: process.env.DSH_TEST_OFFICE_CLI ?? '/Applications/DeepSeek Harness.app/Contents/Resources/app.asar.unpacked/dsh/node_modules/@deepseek-ai/libreoffice-kit/lib/cli.js' }
   h.ctx.tools.register({ name: 'skill', description: 'Configured Office skill runtime',
     parameters: { type: 'object', properties: { name: { type: 'string' } } },
     output: { schema: { type: 'object', additionalProperties: true }, render: (_args, value) => [{ type: 'text', text: JSON.stringify(value) }] },

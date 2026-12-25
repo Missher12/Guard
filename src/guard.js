@@ -1,8 +1,7 @@
 import { symbols } from '@deepseek-ai/cordis'
 import path from 'node:path'
 import { scopeParentOf } from '@deepseek-ai/dsh-scope'
-import * as toolApi from '@deepseek-ai/dsh-tools'
-import { directoryKey, probeShell, incompatibleCommand, sameDirectory, suggestMissingCommand } from './probe.js'
+import { directoryKey, launchFailure, probeShell, incompatibleCommand, sameDirectory, suggestMissingCommand } from './probe.js'
 import { compactShellResult } from './compact.js'
 import { disconnectedMcp, watchMcpConnections } from './availability.js'
 import { batchDependency } from './batch.js'
@@ -341,7 +340,7 @@ class SessionGuard {
     })
   }
 
-  legacySdk(text) {
+  legacySdk(text, toolApi) {
     // 0.2.1 generates the PTC SDK before the presentation waterfall. Reuse
     // its public renderer, and only replace its unmodified stock output.
     const { tools } = this.ctx
@@ -361,11 +360,10 @@ class SessionGuard {
     const slot = this.slots.get(exec.name)
     if (!result.isError || !slot?.facts?.ready || exec.signal.aborted || exec.arguments?.sandbox_permissions) return
     const error = result.error
-    const launchFailed = error?.info?.code === 'SANDBOX_UNAVAILABLE' ||
-      /\bspawn(?:Sync)?\b[^\r\n]*\b(?:ENOENT|EACCES|EPERM)\b/i.test(error?.message ?? '')
-    if (!launchFailed) return
+    if (error?.info?.code !== 'SANDBOX_UNAVAILABLE' && !launchFailure(error?.message)) return
     // A missing workdir can also yield ENOENT. Recheck the session executor
     // before masking it, and never replay the original (possibly mutating) call.
+    slot.control?.abort()
     this.slots.delete(exec.name)
     return this.refresh()
   }
@@ -380,10 +378,10 @@ class SessionGuard {
     return version + tools + lookup + 'Check [exit code: N].' + (this.platform === 'win32' ? ' Interruption can report 1.' : '')
   }
 
-  present(assembly, context) {
+  present(assembly, context, toolApi) {
     const definitions = context.toolSet?.view(this.agent)
     const sections = assembly.sections.flatMap(section => {
-      if (section.name === 'tools:sdk') return [{ ...section, text: this.legacySdk(section.text) }]
+      if (section.name === 'tools:sdk') return [{ ...section, text: this.legacySdk(section.text, toolApi) }]
       if (section.name.startsWith('tool:')) {
         const name = section.name.slice(5)
         if (this.blocked(name, context.toolSet, definitions?.get(name))) return []
@@ -519,7 +517,10 @@ export function mountWindowsGuard(ctx, config = {}, platform = process.platform)
     const state = states.get(context.scope)
     if (!state) return next()
     await state.refresh()
-    return state.present(await next(), context)
+    const assembly = await next()
+    const needsSdk = typeof ctx.tools.schemas === 'function' && typeof ctx.tools.resolve !== 'function' &&
+      assembly.sections.some(section => section.name === 'tools:sdk' && section.text)
+    return state.present(assembly, context, needsSdk ? await import('@deepseek-ai/dsh-tools') : undefined)
   })
   ctx.on('tools/post-execute', async (exec, result, next) => {
     const decision = await next()

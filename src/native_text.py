@@ -5,7 +5,6 @@ from functools import lru_cache
 import os
 from pathlib import Path
 import sys
-import sysconfig
 
 from worker_common import MAX_BYTES
 
@@ -26,6 +25,7 @@ def load_library():
     if sys.platform == "darwin":
         name = {"x86_64": "guard-text-x64.dylib", "arm64": "guard-text-arm64.dylib"}.get(os.uname().machine)
     elif sys.platform == "win32":
+        import sysconfig
         name = {"win-amd64": "guard-text-x64.dll", "win-arm64": "guard-text-arm64.dll"}.get(sysconfig.get_platform())
     if name is None:
         return None

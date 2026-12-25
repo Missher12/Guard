@@ -2,6 +2,8 @@
 
 <h1>Guard · Windows/macOS 执行守卫</h1>
 
+<p>0.7.1 实测 · 与 v0.7.0 对照，在隔离宿主中完成 10 个文件的批量写入并查询结果，从 1,338.33 毫秒变为 1,165.47 毫秒，总耗时减少 12.9%。 测试平台为 Intel Mac。</p>
+
 <p><strong>已支持 DSH（0.3.0-rc.4）</strong>。保留 rc.3、rc.2 和旧版兼容性。rc.4 是 DSH 的<a href="https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.4">预发布版</a>。</p>
 
 <p>0.6.11 优化了 Rust 文本内核在大文件中密集替换单个 ASCII 字符的处理，例如批量更换分隔符。仅当文件达到 256 KiB、只有一条规则，且预计平均每 16 字节至少匹配一次时启用。多条规则、稀疏匹配和多字节替换保留原算法。Python 回退、文件权限和批次记录格式不变。</p>
@@ -11,7 +13,7 @@
 <p>减少 Token 与不可用工具调用，提高 Windows/macOS 工作效率，减少重复失败。</p>
 
 <p>
-  <a href="https://github.com/Missher12/Guard/releases/tag/v0.7.0"><img src="https://img.shields.io/badge/Release-0.7.0-4D6BFE?style=flat-square" alt="Release: 0.7.0"></a>
+  <a href="https://github.com/Missher12/Guard/releases/tag/v0.7.1"><img src="https://img.shields.io/badge/Release-0.7.1-4D6BFE?style=flat-square" alt="Release: 0.7.1"></a>
   <a href="https://github.com/Missher12/Guard"><img src="https://img.shields.io/badge/%E6%96%87%E6%A1%A3-%E4%B8%AD%E6%96%87-4D6BFE?style=flat-square" alt="文档: 中文"></a>
 </p>
 
@@ -22,7 +24,7 @@
 ---
 
 <!-- current-source -->
-当前源码与安装包 **0.7.0** · [分支 `main`](https://github.com/Missher12/Guard/tree/main) · [Release 与安装包](https://github.com/Missher12/Guard/releases/tag/v0.7.0)。
+当前源码与安装包 **0.7.1** · [分支 `main`](https://github.com/Missher12/Guard/tree/main) · [Release 与安装包](https://github.com/Missher12/Guard/releases/tag/v0.7.1)。
 <!-- /current-source -->
 
 ## 功能一览

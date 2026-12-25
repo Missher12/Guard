@@ -1,33 +1,60 @@
+// Compare whole copies, doubling the span while it matches. Only CR followed
+// by LF can turn a candidate's trailing terminator into half of another line.
+function repeatedEnd(text, start, size) {
+  let end = start + size
+  let span = size
+  while (end + span <= text.length && text.slice(start, start + span) === text.slice(end, end + span)) {
+    end += span
+    span *= 2
+  }
+  while (span > size) {
+    span /= 2
+    if (end + span <= text.length && text.slice(start, start + span) === text.slice(end, end + span)) end += span
+  }
+  return text[end - 1] === '\r' && text[end] === '\n' ? end - size : end
+}
+
 function foldLines(text) {
-  if (text.length < 512) return text
-  // Keep each terminator with its line, including an entire CRLF pair.
-  const lines = text.split(/(?<=\n)|(?<=\r)(?!\n)/)
+  if (text.length < 512 || !/[\r\n]/.test(text) || !text.isWellFormed()) return text
+  // Only the next eight line ends are needed. An unterminated last line
+  // cannot be the last copy of a block with the same line terminators.
+  const newline = /\r\n?|\n/g
+  const ends = []
   const pieces = []
-  for (let start = 0; start < lines.length;) {
-    const line = lines[start]
-    let folded = false
-    // Small repeated blocks cover build/install loops without removing changing
-    // progress, warnings or unique diagnostics. Work is bounded by eight lines.
-    for (let width = 1; width <= 8 && start + 4 * width <= lines.length; width++) {
-      let end = start + width
-      blocks: for (; end + width <= lines.length; end += width)
-        for (let offset = 0; offset < width; offset++)
-          if (lines[start + offset] !== lines[end + offset]) break blocks
-      const copies = (end - start) / width
+  let untouched = 0
+  scan: for (let start = 0; start < text.length;) {
+    for (let width = 1; width <= 8; width++) {
+      if (width > ends.length) {
+        if (!newline.test(text)) {
+          if (!ends.length) break scan
+          newline.lastIndex = text.length
+          break
+        }
+        ends.push(newline.lastIndex)
+      }
+      const next = ends[width - 1]
+      const size = next - start
+      if (start + 4 * size > text.length) break
+      if (text.charCodeAt(next) !== text.charCodeAt(start)) continue
+      const end = repeatedEnd(text, start, size)
+      const copies = (end - start) / size
       if (copies < 4) continue
-      const block = lines.slice(start, start + width).join('')
+      const block = text.slice(start, next)
       const eol = block.endsWith('\r\n') ? '\r\n' : block.slice(-1)
       const marker = '[previous ' + (width === 1 ? 'line' : width + ' lines') + ' repeated ' + (copies - 1) + ' more times]' + eol
-      if ((copies - 1) * block.length <= marker.length + 24) continue
-      pieces.push(block + marker)
-      start += copies * width
-      folded = true
-      break
+      if (end - next <= marker.length + 24) continue
+      pieces.push(text.slice(untouched, next), marker)
+      untouched = start = newline.lastIndex = end
+      ends.length = 0
+      continue scan
     }
-    if (!folded) { pieces.push(line); start++ }
+    start = ends.shift()
   }
+  if (!untouched) return text
+  // Join the tail too, so retaining the summary does not pin a slice
+  // of the original large stdout string.
+  pieces.push(text.slice(untouched))
   const candidate = pieces.join('')
-  if (candidate === text || !text.isWellFormed()) return text
   // Proven for the pinned DeepSeek V4 vocabulary (scripts/verify_v4.py).
   // Byte BPE cannot emit more tokens than the candidate's UTF-8 bytes.
   // An original token covers at most 128 bytes and at most one space-
@@ -36,8 +63,9 @@ function foldLines(text) {
   const ceiling = Buffer.byteLength(candidate)
   if (Math.ceil(Buffer.byteLength(text) / 128) > ceiling) return candidate
   let groups = 0
-  for (const [group] of text.matchAll(/[^ \t\r\n]+/g))
-    if (/[^\u00a0]/u.test(group) && ++groups > ceiling) return candidate
+  // Count groups only after their first non-NBSP character.
+  const group = /[^ \t\r\n\u00a0][^ \t\r\n]*/g
+  while (group.test(text)) if (++groups > ceiling) return candidate
   return text
 }
 

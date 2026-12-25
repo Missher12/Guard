@@ -304,3 +304,25 @@ test('an unrelated isolated preset shell cannot disable the working shell used b
   assert.equal(result.isError, false)
   assert.equal(h.counts.commands, 1)
 })
+
+test('launch failure retires in-flight directory probes owned by the failed shell', async t => {
+  const h = await createHost()
+  t.after(h.close)
+  const waiting = Promise.withResolvers()
+  h.backend.probeResult = async spec => {
+    if (spec.workdir.endsWith('somewhere')) {
+      waiting.resolve(spec.signal)
+      await new Promise(resolve => spec.signal.addEventListener('abort', resolve, {once:true}))
+      return {exitCode:1}
+    }
+    return {exitCode:0, stdout:{text:pwshMarker(spec.workdir)}}
+  }
+  const args = {command:'Get-Date',description:'Read date'}
+  const first = h.call('pwsh',{...args,workdir:'somewhere'})
+  const signal = await waiting.promise
+  h.backend.commandError = new Error('spawn pwsh ENOENT')
+  assert((await h.call('pwsh',args)).isError)
+  assert(signal.aborted)
+  assert((await first).isError)
+  assert.equal(h.counts.commands,1)
+})

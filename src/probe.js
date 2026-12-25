@@ -199,11 +199,13 @@ export function suggestMissingCommand(args, facts, result, decision) {
   const alternative = nativeAlternative(args.command, head)
   if (!alternative || facts.available.has(head)) return decision
   const stderr = value.stderr.text
+  // Both recognized diagnostics start with the literal command name.
+  if (stderr.slice(0, head.length).toLowerCase() !== head) return decision
   // Windows PowerShell's category and error id survive localized prose. With
   // PS7's concise view, match its known English diagnostic or leave it intact.
   const classic = new RegExp('^' + head + ' *:', 'i').test(stderr) &&
-    new RegExp('ObjectNotFound: \\(' + head + ':String\\) \\[\\], CommandNotFoundException[\\r\\n]+\\s*\\+ FullyQualifiedErrorId\\s*: CommandNotFoundException\\s*$', 'i').test(stderr)
-  const concise = stderr.trimEnd().replaceAll('\r\n', '\n').toLowerCase() === (head + ": The term '" + head +
+    new RegExp('ObjectNotFound: \\(' + head + ':String\\) \\[\\], CommandNotFoundException[\\r\\n]\\s*\\+ FullyQualifiedErrorId\\s*: CommandNotFoundException\\s*$', 'i').test(stderr)
+  const concise = !classic && stderr[head.length] === ':' && stderr.trimEnd().replaceAll('\r\n', '\n').toLowerCase() === (head + ": The term '" + head +
     "' is not recognized as a name of a cmdlet, function, script file, or executable program.\n" +
     'Check the spelling of the name, or if a path was included, verify that the path is correct and try again.').toLowerCase()
   if (!classic && !concise) return decision
@@ -212,4 +214,17 @@ export function suggestMissingCommand(args, facts, result, decision) {
   const block = result.content?.[0]
   if (result.content?.length !== 1 || block?.type !== 'text' || block.text !== body + marker) return decision
   return { ...decision, content: [{ ...block, text: body + 'Try ' + alternative + '.\n' + marker }] }
+}
+
+// Scan once. A line with many "spawn" words and no code must not scan
+// the same suffix for every occurrence. Never combine different lines.
+export function launchFailure(message) {
+  if (!message || !/\b(?:ENOENT|EACCES|EPERM)\b/i.test(message)) return false
+  const tokens = /\b(spawn(?:Sync)?)\b|\b(ENOENT|EACCES|EPERM)\b|[\r\n]/gi
+  let launched = false
+  for (const [, spawn, code] of String(message).matchAll(tokens)) {
+    if (code && launched) return true
+    launched = !!spawn
+  }
+  return false
 }

@@ -3,10 +3,8 @@ import contextlib
 import json
 import os
 from pathlib import Path
-import shutil
 import stat
 import sys
-import tempfile
 import unicodedata
 import uuid
 
@@ -128,6 +126,7 @@ def encode_record(value):
 
 def write_record(path, data):
     require(len(data) <= MAX_BATCH_BYTES, "批次记录超过 2 MiB 限制，请分批处理")
+    import tempfile
     fd, temp = tempfile.mkstemp(prefix=".record-", dir=path.parent)
     try:
         with os.fdopen(fd, "wb") as stream:
@@ -144,15 +143,20 @@ def atomic_json(path, value):
     write_record(path, encode_record(value))
 
 
-def copy_record_writer(path, record):
-    # The header stays fixed and the locked worker changes only one row per save.
-    header = encode_record({key: value for key, value in record.items() if key != "items"})
-    entries = {id(row): encode_record(row) for row in record["items"]}
+def record_writer(path, record):
+    rows = record["items"]
+    if len(rows) <= 2 or record["family"] != "files":
+        return lambda row=None: atomic_json(path, record)
+    # Only the current file row changes under the lock. Keep every checkpoint
+    # complete, including the original position of items relative to sharedEdits.
+    fields = {k: encode_record({k: v})[1:-1] if k != "items" else None for k, v in record.items()}
+    entries = {id(row): encode_record(row) for row in rows}
 
     def save(row=None):
         if row is not None:
             entries[id(row)] = encode_record(row)
-        write_record(path, header[:-1] + b',"items":[' + b",".join(entries.values()) + b"]}")
+        fields["items"] = b'"items":[' + b",".join(entries.values()) + b"]"
+        write_record(path, b"{" + b",".join(fields.values()) + b"}")
 
     return save
 
@@ -175,15 +179,16 @@ def lock_store(store):
         yield
 
 
-def summarize(record, status=None):
+def summarize(record, status=None, *, details=True):
     counts = {name: 0 for name in ["completed", "skipped", "failed", "pending", "uncertain"]}
-    rows = []
     for row in record["items"]:
         counts[row["status"]] += 1
-        rows.append({key: row[key] for key in ["index", "status", "target", "error", "result"] if key in row})
     complete = not any(counts[name] for name in ["failed", "pending", "uncertain"])
-    return {"id": record.get("id"), "status": status or ("completed" if complete else "partial"),
-            "counts": counts, "items": rows}
+    result = {"id": record.get("id"), "status": status or ("completed" if complete else "partial"), "counts": counts}
+    if details:
+        result["items"] = [{key: row[key] for key in ("index", "status", "target", "error", "result") if key in row}
+                           for row in record["items"]]
+    return result
 
 
 def recover(root, row):
@@ -219,12 +224,14 @@ def execute_item(root, row, save, runtime, shared_edits=None):
         require(version(source) == row["expected"][0], "移动中源文件改变；已停止，请核对两个路径")
         source.unlink()
     else:
+        import tempfile
         fd, temporary = tempfile.mkstemp(prefix=".dsh-guard-", suffix=target.suffix, dir=target.parent)
         os.close(fd)
         temp = Path(temporary)
         try:
             unchanged = False
             if op["kind"] == "copy":
+                import shutil
                 shutil.copyfile(source, temp)
                 require(temp.stat().st_size == source.stat().st_size, "复制输出大小不符")
             elif op["kind"] == "replace_text":
@@ -296,8 +303,7 @@ def run(payload):
                     matched += 1
                     if matched <= offset:
                         continue
-                    summary = summarize(record)
-                    records.append(summary if request["action"] == "status" else {k: summary[k] for k in ["id", "status", "counts"]})
+                    records.append(summarize(record, details=request["action"] == "status"))
                     if len(records) == 20:
                         break
         if request["action"] == "status":
@@ -335,10 +341,7 @@ def run(payload):
             if shared_edits is not None:
                 record["sharedEdits"] = shared_edits
             record_path = store / (record["id"] + ".json")
-        save = lambda _row=None: atomic_json(record_path, record)
-        if (family == "files" and len(record["items"]) > 1 and
-                all(row.get("operation", {}).get("kind") == "copy" for row in record["items"])):
-            save = copy_record_writer(record_path, record)
+        save = record_writer(record_path, record)
         if family == "office" and not payload.get("runtime", {}).get("officeCli") and any(
                 row["status"] not in {"completed", "skipped"} and row["operation"].get("action") in {"export_pdf", "recalculate"}
                 for row in record["items"]):

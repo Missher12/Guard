@@ -78,18 +78,26 @@ async function dependencies(ctx, exec, office, action) {
 
 export function createWorkerRunner(ctx) {
   const active = new Set()
+  const disposed = new WeakSet()
+  let closed = false
+  ctx.on('agent/disposed', ({ agent }) => {
+    disposed.add(agent)
+    for (const job of active) if (job.agent === agent) job.control.abort()
+  })
   ctx.on('session/event', (session, event) => {
     if (!['sandbox/mode', 'working-directory/change'].includes(event.type)) return
     for (const job of active) if (job.session === session) job.control.abort()
   })
   ctx.effect(() => async () => {
+    closed = true
     for (const job of active) job.control.abort()
     await Promise.allSettled([...active].map(job => job.done))
   })
   return async (exec, family, request) => {
     if (!exec.agent?.session) throw Error('批处理需要一个当前会话。')
+    if (closed || disposed.has(exec.agent)) throw Error('当前会话已关闭，不能执行批处理。')
     const control = new AbortController()
-    const job = { control, session: exec.agent.session }
+    const job = { control, agent: exec.agent, session: exec.agent.session }
     active.add(job)
     job.done = (async () => {
       const cancellation = AbortSignal.any([exec.signal, control.signal])
