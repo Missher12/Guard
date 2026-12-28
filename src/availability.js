@@ -11,7 +11,13 @@ const disconnectMessages = new Set([
 ])
 
 export function disconnectedMcp(name, result) {
-  return /^mcp__/.test(name) && result.isError && disconnectMessages.has(result.error?.message)
+  if (!name.startsWith('mcp__') || !result.isError) return false
+  // A server can return arbitrary business text, including "Not connected".
+  // Prefer the host's error identity and only match text on older results.
+  const info = result.error?.info
+  if (info) return info.name === 'McpToolError' &&
+    (info.code === 'MCP_SERVER_UNAVAILABLE' || info.code === 'MCP_CONNECTION_CLOSED')
+  return disconnectMessages.has(result.error?.message)
 }
 import { symbols } from '@deepseek-ai/cordis'
 import { scopeOf, scopeParentOf } from '@deepseek-ai/dsh-scope'

@@ -1,12 +1,12 @@
-# Guard 0.7.1
+# Guard 0.7.2
 
 **0.7.1 实测** · 与 v0.7.0 对照，在隔离宿主中完成 10 个文件的批量写入并查询结果，从 1,338.33 毫秒变为 1,165.47 毫秒，总耗时减少 12.9%。 测试平台为 Intel Mac。
 
-**已支持 DSH（0.3.0-rc.4）**。保留 rc.3、rc.2 和旧版兼容性。rc.4 是 DSH 的[预发布版](https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.4)。
+**已支持 DSH 0.4.0-rc.1**，保留 0.3.0-rc.4 及已列出的旧版。
 
 0.6.11 优化了 Rust 文本内核在大文件中密集替换单个 ASCII 字符的处理，例如批量更换分隔符。仅当文件达到 256 KiB、只有一条规则，且预计平均每 16 字节至少匹配一次时启用。多条规则、稀疏匹配和多字节替换保留原算法。Python 回退、文件权限和批次记录格式不变。
 
-![Guard · 执行守卫（品牌插画）](docs/images/cover-v2.png)
+**Guard · 执行守卫**　执行前检查工具可用性，成功后精简重复日志，失败时保留诊断。
 
 同一个 Cordis 插件支持 **Windows 和 macOS**，目标是减少 Token、减少不可用工具调用、提高效率、减少执行轨迹中的实际失败。通过当前会话的 Shell 验证、工具可用性过滤和成功输出精简实现；批量文件与办公工具用于合并零碎调用。安装标识仍为 `dsh-windows-guard`，原 ID 和配置继续使用。
 
@@ -14,7 +14,7 @@
 
 - **调用前过滤**：缺少或禁用 `load_workspace_dependencies` 时，两个批处理工具从模型清单隐藏，依赖恢复后重新提供。新版宿主的 `when` 可用性条件继续生效；Native 与 PTC 使用相同过滤结果。
 - **已知 MCP 断连**：宿主发布连接状态时，Guard 记录已确认的工具实例。断连后在下一轮调用前隐藏该实例的工具，连接恢复并注册新工具后立即重新提供。
-- **断连避让**：MCP 工具返回明确的 `Not connected` / `MCP error -32000: Connection closed` / `MCP error -32000: Not connected`，或 rc.3 的 `Error: MCP connection closed`、`SdkError: Error: MCP connection closed`、`Error: Not connected` 时，当前 Agent 暂时隐藏该工具 30 秒；再次断连逐次加倍，最多 5 分钟。冷却结束只恢复候选，不发起请求。连接重新注册、工作目录或沙箱环境变化会清除旧判断；卸载守卫立即恢复。
+- **断连避让**：宿主提供结构化错误时，只认可 McpToolError 的 MCP_SERVER_UNAVAILABLE 和 MCP_CONNECTION_CLOSED。没有错误码时，MCP 工具返回明确的 `Not connected` / `MCP error -32000: Connection closed` / `MCP error -32000: Not connected`，或 rc.3 的 `Error: MCP connection closed`、`SdkError: Error: MCP connection closed`、`Error: Not connected` 时，当前 Agent 暂时隐藏该工具 30 秒；再次断连逐次加倍，最多 5 分钟。冷却结束只恢复候选，不发起请求。连接重新注册、工作目录或沙箱环境变化会清除旧判断；卸载守卫立即恢复。
 - **成功输出精简**：重复日志支持 1–8 行的连续重复块，保留所有不同内容与重复次数。整批成功时，相同校验结果只显示一次。各项结果不同时，足够精简的回执用两列按原顺序列出每个目标及其结果。通过回执中的 `details` 可查询完整状态，PTC 也可直接读取完整的 `items`。
 - **失败如实呈现**：普通参数错误、业务错误、超时、权限拒绝不触发 MCP 冷却。符合条件的部分完成回执集中呈现失败和未完成项，完整明细可按 ID 查阅。不会自动重放调用、安装依赖、卸载插件或扩大权限。
 
@@ -22,20 +22,20 @@
 
 ## 安装
 
-支持 DSH **0.2.1-rc.4 / 0.2.2-rc.1 / 0.2.2-rc.3 / 0.2.2-rc.4 / 0.2.2-rc.5 / 0.3.0-rc.1 / 0.3.0-rc.2 / 0.3.0-rc.3 / 0.3.0-rc.4**，Node **24.9+**。批处理需要当前会话提供 `subprocess`、沙箱策略及 `load_workspace_dependencies`；桌面版自带的 Python/Office 运行时可直接使用。PDF 读写库随插件附带，不修改全局 Python。转换和公式重算使用宿主启用的 LibreOffice Kit；旧版宿主可通过 Office 技能提供引擎路径。
+支持 DSH **0.2.1-rc.4 / 0.2.2-rc.1 / 0.2.2-rc.3 / 0.2.2-rc.4 / 0.2.2-rc.5 / 0.3.0-rc.1 / 0.3.0-rc.2 / 0.3.0-rc.3 / 0.3.0-rc.4 / 0.4.0-rc.1**，Node **24.9+**。批处理需要当前会话提供 `subprocess`、沙箱策略及 `load_workspace_dependencies`；桌面版自带的 Python/Office 运行时可直接使用。PDF 读写库随插件附带，不修改全局 Python。转换和公式重算使用宿主启用的 LibreOffice Kit；旧版宿主可通过 Office 技能提供引擎路径。
 
-优先使用 DSH 插件管理器原位安装 `dsh-windows-guard-0.7.1.tgz`，按宿主提示加载更新。需要使用命令行安装时，在宿主空闲并正常退出后执行：
+优先使用 DSH 插件管理器原位安装 `dsh-windows-guard-0.7.2.tgz`，按宿主提示加载更新。需要使用命令行安装时，在宿主空闲并正常退出后执行：
 
 macOS：
 
 ```sh
-dsh plugin --profile desktop add ./dsh-windows-guard-0.7.1.tgz
+dsh plugin --profile desktop add ./dsh-windows-guard-0.7.2.tgz
 ```
 
 Windows PowerShell：
 
 ```powershell
-$bundlePath = (Resolve-Path -LiteralPath '.\dsh-windows-guard-0.7.1.tgz').Path
+$bundlePath = (Resolve-Path -LiteralPath '.\dsh-windows-guard-0.7.2.tgz').Path
 dsh.cmd plugin --profile desktop add "$bundlePath"
 ```
 
@@ -82,7 +82,7 @@ dsh.cmd plugin --profile desktop add "$bundlePath"
 
 纯复制批次只重新编码发生变化的文件记录。每项复制前后仍各自写入完整的恢复记录。
 
-默认 `onError: "stop"`，失败后停止后续写入。独立项目可显式使用 `onError: "continue"`；效果不确定仍会停止。每批最多 100 项，单文件/输出最多 64 MiB，请求最多 2 MiB，批处理限时 120 秒。DSH 0.3.0-rc.1 至 0.3.0-rc.3 首次准备内置运行环境的时间单独计算，准备期间仍可取消。跨磁盘移动会在执行前拒绝；可先复制并核对，再单独处理源文件。
+默认 `onError: "stop"`，失败后停止后续写入。独立项目可显式使用 `onError: "continue"`；效果不确定仍会停止。每批最多 100 项，单文件/输出最多 64 MiB，请求最多 2 MiB，批处理限时 120 秒。DSH 0.3 和 0.4 的注册表接口首次准备内置运行环境的时间单独计算，准备期间仍可取消。跨磁盘移动会在执行前拒绝；可先复制并核对，再单独处理源文件。
 
 ## 办公文档：`guard_office_batch`
 

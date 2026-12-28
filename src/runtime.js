@@ -85,7 +85,7 @@ export function createWorkerRunner(ctx) {
     for (const job of active) if (job.agent === agent) job.control.abort()
   })
   ctx.on('session/event', (session, event) => {
-    if (!['sandbox/mode', 'working-directory/change'].includes(event.type)) return
+    if (!['sandbox/mode', 'working-directory/change', 'workspace-root/change'].includes(event.type)) return
     for (const job of active) if (job.session === session) job.control.abort()
   })
   ctx.effect(() => async () => {

@@ -436,7 +436,16 @@ export function mountWindowsGuard(ctx, config = {}, platform = process.platform)
     return states.get(agent)
   }
   function refreshLater() {
-    if (closed || scheduled || mutating) return
+    if (closed || mutating) return
+    // A registry can capture a ToolStep before the next microtask. Reconcile
+    // dependency and MCP masks now, but keep expensive shell probes coalesced.
+    if (typeof ctx.tools.setRoot === 'function') {
+      for (const state of states.values()) {
+        try { state.refreshCapabilities() }
+        catch (error) { ctx.logger.warn(String(error)) }
+      }
+    }
+    if (scheduled) return
     scheduled = true
     queueMicrotask(() => {
       scheduled = false
@@ -453,9 +462,10 @@ export function mountWindowsGuard(ctx, config = {}, platform = process.platform)
     return state?.close()
   })
   ctx.on('session/event', (session, event) => {
-    if (event.type !== 'sandbox/mode' && event.type !== 'working-directory/change') return
+    const moved = event.type === 'working-directory/change' || event.type === 'workspace-root/change'
+    if (!moved && event.type !== 'sandbox/mode') return
     for (const state of states.values()) if (state.agent.session === session) {
-      if (event.type === 'working-directory/change') state.noteDirectory(event.data?.cwd)
+      if (moved) state.noteDirectory(event.data?.cwd)
       void Promise.resolve(state.refresh()).catch(error => ctx.logger.warn(String(error)))
     }
   })
