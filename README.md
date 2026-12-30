@@ -1,8 +1,10 @@
-# Guard 0.7.2
+# Guard 0.7.3
 
 **0.7.1 实测** · 与 v0.7.0 对照，在隔离宿主中完成 10 个文件的批量写入并查询结果，从 1,338.33 毫秒变为 1,165.47 毫秒，总耗时减少 12.9%。 测试平台为 Intel Mac。
 
-**已支持 DSH 0.4.0-rc.1**，保留 0.3.0-rc.4 及已列出的旧版。
+**已支持 DSH 0.4.0-rc.2**，保留已列出的旧版。另在 0.4.1-alpha.1 的 Web 宿主验证了工具声明与批处理。
+
+当会话禁用工具或切换 Shell 时，发给模型的工具清单会跟随当前可用范围更新。
 
 0.6.11 优化了 Rust 文本内核在大文件中密集替换单个 ASCII 字符的处理，例如批量更换分隔符。仅当文件达到 256 KiB、只有一条规则，且预计平均每 16 字节至少匹配一次时启用。多条规则、稀疏匹配和多字节替换保留原算法。Python 回退、文件权限和批次记录格式不变。
 
@@ -22,20 +24,20 @@
 
 ## 安装
 
-支持 DSH **0.2.1-rc.4 / 0.2.2-rc.1 / 0.2.2-rc.3 / 0.2.2-rc.4 / 0.2.2-rc.5 / 0.3.0-rc.1 / 0.3.0-rc.2 / 0.3.0-rc.3 / 0.3.0-rc.4 / 0.4.0-rc.1**，Node **24.9+**。批处理需要当前会话提供 `subprocess`、沙箱策略及 `load_workspace_dependencies`；桌面版自带的 Python/Office 运行时可直接使用。PDF 读写库随插件附带，不修改全局 Python。转换和公式重算使用宿主启用的 LibreOffice Kit；旧版宿主可通过 Office 技能提供引擎路径。
+支持 DSH **0.2.1-rc.4 / 0.2.2-rc.1 / 0.2.2-rc.3 / 0.2.2-rc.4 / 0.2.2-rc.5 / 0.3.0-rc.1 / 0.3.0-rc.2 / 0.3.0-rc.3 / 0.3.0-rc.4 / 0.4.0-rc.1 / 0.4.0-rc.2 / 0.4.1-alpha.1**，Node **24.9+**。批处理需要当前会话提供 `subprocess`、沙箱策略及 `load_workspace_dependencies`；桌面版自带的 Python/Office 运行时可直接使用。PDF 读写库随插件附带，不修改全局 Python。转换和公式重算使用宿主启用的 LibreOffice Kit；旧版宿主可通过 Office 技能提供引擎路径。
 
-优先使用 DSH 插件管理器原位安装 `dsh-windows-guard-0.7.2.tgz`，按宿主提示加载更新。需要使用命令行安装时，在宿主空闲并正常退出后执行：
+优先使用 DSH 插件管理器原位安装 `dsh-windows-guard-0.7.3.tgz`，按宿主提示加载更新。需要使用命令行安装时，在宿主空闲并正常退出后执行：
 
 macOS：
 
 ```sh
-dsh plugin --profile desktop add ./dsh-windows-guard-0.7.2.tgz
+dsh plugin --profile desktop add ./dsh-windows-guard-0.7.3.tgz
 ```
 
 Windows PowerShell：
 
 ```powershell
-$bundlePath = (Resolve-Path -LiteralPath '.\dsh-windows-guard-0.7.2.tgz').Path
+$bundlePath = (Resolve-Path -LiteralPath '.\dsh-windows-guard-0.7.3.tgz').Path
 dsh.cmd plugin --profile desktop add "$bundlePath"
 ```
 

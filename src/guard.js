@@ -313,6 +313,23 @@ class SessionGuard {
   }
 
   filterPresentation(context) {
+    // Registry restrictions cover inherited tools only. An agent can also
+    // register its own (or shadow an inherited) name. Keep the exact entries
+    // the step pinned, projecting only the visible subset for schema collection.
+    if (typeof this.ctx.tools.setRoot === 'function') {
+      const step = context.toolStep
+      if (step?.agent !== this.agent || typeof step.constructor?.capture !== 'function') return
+      // A changed executor can invalidate a shell between capture and assembly.
+      if (!this.denied.size && !shells.some(name => this.blocked(name))) return
+      const entries = step.declarations
+      const visible = entries.filter(tool => !this.denied.has(tool.name) && !(shells.includes(tool.name) && this.blocked(tool.name)))
+      if (visible.length === entries.length) return
+      const view = step.constructor.capture({ getAll: () => visible }, this.agent)
+      if (Reflect.set(context, 'toolStep', view)) queueMicrotask(() => {
+        if (context.toolStep === view) Reflect.set(context, 'toolStep', step)
+      })
+      return
+    }
     // 0.2.2 allows same-scope tool contributions to shadow even a restricted
     // ancestor. Narrow ONLY this assembly's public toolSet input, so both the
     // Native schema provider and PTC renderer see the same candidates. The
@@ -344,6 +361,12 @@ class SessionGuard {
     // 0.2.1 generates the PTC SDK before the presentation waterfall. Reuse
     // its public renderer, and only replace its unmodified stock output.
     const { tools } = this.ctx
+    if (text && this.denied.size && typeof tools.setRoot === 'function') {
+      // PTC declares only run_code. Its 0.4 SDK renders each binding in a
+      // separate block. Remove exact denied names, leaving other prose intact.
+      return text.replace(/\n\nAvailable `run_code` tool `([^`\n]+)`:\n(?:\n[^\n]*\n)?```ts\ntools(?:\.|\[)[\s\S]*?\n```(?=\n\n|$)/g,
+        (block, name) => this.denied.has(name) ? '' : block)
+    }
     if (!text || typeof tools.schemas !== 'function' || typeof tools.resolve === 'function') return text
     const schemas = tools.schemas(this.agent).filter(tool => tool.name !== 'run_code')
     if (!schemas.some(tool => this.blocked(tool.name))) return text
